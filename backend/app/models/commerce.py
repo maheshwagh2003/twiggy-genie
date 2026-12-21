@@ -37,6 +37,7 @@ class CartItem(Base):
     dish_id: Mapped[str] = mapped_column(String(10), ForeignKey("dishes.id"))
     quantity: Mapped[int] = mapped_column(Integer)
     unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class OrderConfirmation(Base):
@@ -87,3 +88,4 @@ class OrderStatusHistory(Base):
     order_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("orders.id", ondelete="CASCADE"), index=True)
     status: Mapped[str] = mapped_column(String(24))
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (UniqueConstraint("order_id", "status", name="uq_order_status"),)

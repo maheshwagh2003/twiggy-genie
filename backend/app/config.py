@@ -3,6 +3,7 @@ from functools import lru_cache
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
+from decimal import Decimal
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -47,6 +48,11 @@ class Settings(BaseSettings):
 
     dataset_dir: str = "../dataset/raw"
     eval_rate_limit_per_minute: int = 120
+    
+    delivery_fee: Decimal = Decimal("0")
+    travel_speed_kmph: float = 20.0
+    handling_minutes: int = 5
+    simulator_speed: float = 1.0  # 1.0 = real time; raise only for demos
     
     
     

@@ -58,3 +58,10 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(StarletteHTTPException)
     async def _http(_: Request, exc: StarletteHTTPException):
         return JSONResponse(_body("http_error", str(exc.detail)), status_code=exc.status_code)
+
+class PolicyViolation(AppError):
+    """A deterministic business rule (diet, allergen, budget, closed restaurant...) said no."""
+    status_code = 422
+
+    def __init__(self, violation):
+        super().__init__(violation.message, code=violation.code)
