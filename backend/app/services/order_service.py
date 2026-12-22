@@ -213,3 +213,9 @@ def cancel_order(db: Session, user_id, order_id) -> OrderOut:
     db.add(OrderStatusHistory(order_id=order.id, status="CANCELLED", occurred_at=now))
     db.commit()
     return _order_out(db, order)
+
+def latest_order_id(db: Session, user_id: uuid.UUID) -> uuid.UUID:
+    recent = orders.list_orders(db, user_id, limit=1)
+    if not recent:
+        raise NotFoundError("You have no orders yet", code="order_not_found")
+    return recent[0].id

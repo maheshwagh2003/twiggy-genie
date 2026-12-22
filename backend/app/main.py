@@ -9,10 +9,18 @@ from app.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.database.connection import engine
 
+from contextlib import asynccontextmanager
+from app.mcp.server import mcp_gateway
+
 
 settings = get_settings()
 
-app = FastAPI(title=settings.app_name, version="0.1.0", debug=settings.app_debug)
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    async with mcp_gateway.run():
+        yield
+
+app = FastAPI(title=settings.app_name, version="0.1.0", debug=settings.app_debug, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -40,3 +48,5 @@ def health():
         return {"status": "ok", "db": "up", "env": settings.app_env}
     except Exception:
         return JSONResponse({"status": "degraded", "db": "down"}, status_code=503)
+
+app.mount("/", mcp_gateway)
