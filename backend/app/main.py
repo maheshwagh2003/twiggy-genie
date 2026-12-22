@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.api import eval as eval_api
-from app.api.v1 import auth, cart, menus, orders, profile, restaurants
+from app.api.v1 import auth, cart, menus, orders, profile, restaurants, chat
 from app.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.database.connection import engine
@@ -37,6 +37,7 @@ app.include_router(restaurants.router, prefix="/api/v1")
 app.include_router(menus.router, prefix="/api/v1")
 app.include_router(cart.router, prefix="/api/v1")
 app.include_router(orders.router, prefix="/api/v1")
+app.include_router(chat.router, prefix="/api/v1")  
 app.include_router(eval_api.router)
 
 

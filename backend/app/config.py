@@ -54,6 +54,13 @@ class Settings(BaseSettings):
     handling_minutes: int = 5
     simulator_speed: float = 1.0  # 1.0 = real time; raise only for demos
     
+    llm_enable_thinking: bool = False
+    llm_temperature: float = 0.2
+    llm_max_tokens: int = 2048
+    llm_timeout_seconds: int = 60
+    agent_max_steps: int = 6
+    agent_history_messages: int = 40
+    
     
     
 
