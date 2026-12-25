@@ -1,9 +1,10 @@
 import { authFetch, parseError } from './api'
 
-/** POST + read the SSE body (EventSource can't send Authorization headers). */
-export async function streamChat(sessionId, body, onEvent, signal) {
-  const res = await authFetch(`/chat/sessions/${sessionId}/messages`, {
-    method: 'POST', body: JSON.stringify(body), signal, headers: { Accept: 'text/event-stream' },
+/** Read an SSE response with fetch (EventSource can't send an Authorization header). */
+export async function streamEvents(path, { method = 'GET', body } = {}, onEvent, signal) {
+  const res = await authFetch(path, {
+    method, signal, headers: { Accept: 'text/event-stream' },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
   })
   if (!res.ok) throw await parseError(res)
   const reader = res.body.getReader()
@@ -22,3 +23,6 @@ export async function streamChat(sessionId, body, onEvent, signal) {
     }
   }
 }
+
+export const streamChat = (sessionId, body, onEvent, signal) =>
+  streamEvents(`/chat/sessions/${sessionId}/messages`, { method: 'POST', body }, onEvent, signal)

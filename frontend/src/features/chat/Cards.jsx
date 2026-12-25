@@ -158,3 +158,23 @@ export function TrackCard({ data }) {
     </Card>
   )
 }
+
+export function LiveTrackCard({ orderId }) {
+  const t = useApp((s) => s.live[orderId])
+  if (!t) return <Card className="p-4 text-sm text-ink-soft">Connecting to live tracking…</Card>
+  const done = ['DELIVERED', 'CANCELLED'].includes(t.status)
+  return (
+    <Card className="rise p-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 truncate font-semibold">
+            {!done && <span className="h-2 w-2 shrink-0 rounded-full bg-ok" />}Live tracking · {t.restaurant_name}
+          </p>
+          {t.remaining_minutes ? <p className="text-xs text-ink-soft">Arriving in ~{t.remaining_minutes} min</p> : null}
+        </div>
+        <StatusPill status={t.status} />
+      </div>
+      <Timeline history={t.history} status={t.status} />
+    </Card>
+  )
+}

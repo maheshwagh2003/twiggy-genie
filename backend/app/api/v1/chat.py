@@ -9,12 +9,14 @@ from sqlalchemy.orm import Session
 
 from app.agent import conversation as convo
 from app.agent.llm_provider import get_provider
-from app.agent.orchestrator import db_call, run_turn
 from app.core.dependencies import get_current_user
 from app.core.exceptions import AppError
 from app.database.connection import get_db
 from app.models import User
 from app.schemas.chat import MessageOut, SendMessageRequest, SessionOut
+
+from app.agent.orchestrator import run_turn
+from app.database.runner import db_call
 
 log = logging.getLogger("twiggy.chat")
 router = APIRouter(prefix="/chat", tags=["chat"])

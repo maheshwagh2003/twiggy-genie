@@ -8,7 +8,7 @@ export default function AuthPage() {
   const [mode, setMode] = useState('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [prefs, setPrefs] = useState({ diet: 'veg', allergens: [], city: 'Bengaluru', default_budget: '' })
+  const [prefs, setPrefs] = useState({ diet: 'veg', allergens: [], city: 'Bengaluru', default_budget: '', address: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 

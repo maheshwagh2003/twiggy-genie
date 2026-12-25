@@ -35,6 +35,10 @@ export default function ProfileFields({ value, onChange }) {
             value={value.default_budget} onChange={(e) => set('default_budget', e.target.value)} />
         </Field>
       </div>
+      <Field label="Delivery address (optional)">
+        <textarea className="field min-h-[72px] resize-none" maxLength={500} placeholder="Flat, street, area"
+          value={value.address || ''} onChange={(e) => set('address', e.target.value)} />
+      </Field>
     </div>
   )
 }

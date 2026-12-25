@@ -13,7 +13,8 @@ from app.agent.prompts import build_system_prompt
 from app.agent.tools import ToolContext, execute_tool, tool_schemas
 from app.config import get_settings
 from app.database.connection import SessionLocal
-from app.services import profile_service
+from app.services import profile_service, order_service
+from app.database.runner import db_call
 
 log = logging.getLogger("twiggy.agent")
 settings = get_settings()
@@ -33,17 +34,11 @@ def _lock_for(conversation_id: uuid.UUID) -> asyncio.Lock:
     return lock
 
 
-async def db_call(fn):
-    """Run fn(db) in a worker thread with its own session. Threads finish even if the client disconnects."""
-    def work():
-        with SessionLocal() as db:
-            return fn(db)
-    return await anyio.to_thread.run_sync(work)
-
 
 def _prepare(db, user_id, conversation_id, text):
     conv = convo.get_owned(db, user_id, conversation_id)
     profile = profile_service.get_profile(db, user_id)
+    usual = order_service.usual_summary(db, user_id)
     msg = convo.add_message(db, conv.id, "user", text)
     if not conv.title:
         conv.title = text[:60]
@@ -51,7 +46,7 @@ def _prepare(db, user_id, conversation_id, text):
     db.commit()
     return {"user_seq": msg.seq, "user_message_id": str(msg.id), "state": dict(conv.state or {}),
             "history": convo.load_llm_history(db, conv.id, settings.agent_history_messages),
-            "system": build_system_prompt(profile)}
+            "system": build_system_prompt(profile, usual)}
 
 
 def _persist_round(db, conversation_id, text, calls, results, state):

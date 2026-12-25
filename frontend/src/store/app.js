@@ -1,18 +1,21 @@
 import { create } from 'zustand'
 import { api, setLogoutHandler, tokens } from '@/services/api'
-import { streamChat } from '@/services/sse'
+import { streamChat, streamEvents } from '@/services/sse'
 import { CART_TOOLS, rebuildMessages } from '@/lib/chat'
 
 const isDesktop = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
+const TERMINAL = ['DELIVERED', 'CANCELLED']
 
 const initial = {
   booted: false, authed: false, profile: null, profileOpen: false,
   leftOpen: false, rightOpen: false,
   sessionId: null, messages: [], streaming: false,
-  cart: null, orders: [], ordersLoaded: false, focusOrderId: null, toasts: [],
+  cart: null, orders: [], ordersLoaded: false, focusOrderId: null, live: {}, toasts: [],
 }
 let bootPromise = null
 let toastSeq = 0
+const watchers = new Map()
+const stopWatchers = () => { watchers.forEach((c) => c.abort()); watchers.clear() }
 
 const appendText = (m, delta) => {
   const parts = m.parts.slice()
@@ -34,7 +37,6 @@ export const useApp = create((set, get) => ({
   setLeftOpen: (leftOpen) => set({ leftOpen }),
   setRightOpen: (rightOpen) => set({ rightOpen }),
   focusOrder: (id) => set({ focusOrderId: id, leftOpen: true }),
-  /** Expand a side panel automatically, but only on desktop (small screens would be covered by a drawer). */
   autoOpen(side) {
     if (isDesktop()) set(side === 'left' ? { leftOpen: true } : { rightOpen: true })
   },
@@ -70,16 +72,16 @@ export const useApp = create((set, get) => ({
   },
   async logout() {
     const t = tokens.get()
+    stopWatchers()
     tokens.clear()
     set({ ...initial, booted: true })
     if (t?.refresh_token) api.logout(t.refresh_token).catch(() => {})
   },
   async saveProfile(payload) {
-    const saved = await api.saveProfile({ ...payload, address: get().profile?.address ?? null })
-    set({ profile: saved })
+    set({ profile: await api.saveProfile(payload) })
   },
 
-  // ---------- cart (every cart update goes through setCart so the panel auto-opens) ----------
+  // ---------- cart (every update goes through setCart so the panel auto-opens) ----------
   setCart(cart) {
     const before = get().cart?.item_count || 0
     set({ cart })
@@ -108,6 +110,29 @@ export const useApp = create((set, get) => ({
       set({ orders, ordersLoaded: true })
       if (before !== null && orders.length > before) get().autoOpen('left')
     } catch { /* ignore */ }
+  },
+  /** G3: push live status into the chat. One chat card per order, fed by the server's SSE stream. */
+  async watchOrder(orderId) {
+    if (watchers.has(orderId)) return
+    const ctl = new AbortController()
+    watchers.set(orderId, ctl)
+    set((s) => ({ messages: [...s.messages, { id: `live-${orderId}`, role: 'assistant', parts: [{ type: 'live', orderId }] }] }))
+    let terminal = false
+    try {
+      for (let attempt = 0; attempt < 5 && !terminal && !ctl.signal.aborted; attempt++) {
+        try {
+          await streamEvents(`/orders/${orderId}/stream`, {}, (ev) => {
+            if (ev.type !== 'status') return
+            set((s) => ({ live: { ...s.live, [orderId]: ev } }))
+            if (TERMINAL.includes(ev.status)) terminal = true
+          }, ctl.signal)
+        } catch (e) { if (e.name === 'AbortError') return }
+        if (!terminal) await new Promise((r) => setTimeout(r, 3000))
+      }
+    } finally {
+      watchers.delete(orderId)
+      get().refreshOrders()
+    }
   },
 
   // ---------- chat ----------
@@ -170,6 +195,7 @@ export const useApp = create((set, get) => ({
           if (ev.ok && CART_TOOLS.includes(ev.name) && ev.data) get().setCart(ev.data)
           if (ev.ok && ev.name === 'place_order') {
             get().toast('Order placed', 'success'); get().refreshCart(); get().refreshOrders()
+            if (ev.data?.id) get().watchOrder(ev.data.id)
           }
           if (ev.ok && ev.name === 'cancel_order') get().refreshOrders()
           break
@@ -193,4 +219,4 @@ export const useApp = create((set, get) => ({
   },
 }))
 
-setLogoutHandler(() => useApp.setState({ ...initial, booted: true }))
+setLogoutHandler(() => { stopWatchers(); useApp.setState({ ...initial, booted: true }) })

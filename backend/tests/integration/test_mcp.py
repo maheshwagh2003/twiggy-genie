@@ -139,3 +139,24 @@ def test_revoked_token_stops_working(client):
     with engine.begin() as c:
         c.execute(sql("UPDATE mcp_tokens SET revoked_at = now()"))
     assert rpc(client, tok, "tools/list").status_code == 401
+    
+
+def test_search_accepts_common_aliases(client):
+    tok = eval_token(client, diet="nonveg")
+    err, s, _ = call(client, tok, "search_restaurants", {"location": "mumbai", "veg": True, "budget": 85, "max_eta": 60})
+    assert not err and [r["id"] for r in s["restaurants"]] == ["RT03"]
+    assert s["applied_filters"]["diet"] == "veg"          # veg=true tightens the profile diet
+
+
+def test_city_alias_and_text_query(client):
+    tok = eval_token(client)
+    _, s, _ = call(client, tok, "search_restaurants", {"city": "Bombay"})
+    assert {r["id"] for r in s["restaurants"]} == {"RT01", "RT03"}
+    _, s, _ = call(client, tok, "search_restaurants", {"city": "Mumbai", "query": "noodles"})
+    assert [r["id"] for r in s["restaurants"]] == ["RT03"]
+
+
+def test_broad_allergen_term_blocks_specific_dish(client):
+    tok = eval_token(client, allergens=["nuts"])
+    err, _, text = call(client, tok, "add_to_cart", {"dish_id": "DT005"})   # peanut chaat
+    assert err and "[allergen_violation]" in text

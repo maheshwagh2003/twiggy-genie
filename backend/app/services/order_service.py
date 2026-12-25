@@ -187,6 +187,8 @@ def track_order(db: Session, user_id, order_id) -> TrackOut:
     _sync_status(db, order)
     db.commit()
     restaurant = catalog.get_restaurant(db, order.restaurant_id)
+    
+    print(f"[DEBUG] RESTAURANT:: {restaurant}")
     est = order.created_at + sim.window(order.eta_minutes, settings.simulator_speed)
     remaining = None
     if order.status == "DELIVERED":
@@ -219,3 +221,22 @@ def latest_order_id(db: Session, user_id: uuid.UUID) -> uuid.UUID:
     if not recent:
         raise NotFoundError("You have no orders yet", code="order_not_found")
     return recent[0].id
+
+def usual_summary(db: Session, user_id: uuid.UUID, max_restaurants: int = 3, max_dishes: int = 4) -> list[dict]:
+    """G2 preference memory: the user's most-ordered restaurants and dishes, from real past orders."""
+    rows = orders.recent_lines(db, user_id)
+    per: dict[str, dict] = {}
+    for oid, rid, created, did, name, qty in rows:        # newest first, so the first quantity seen is the latest
+        r = per.setdefault(rid, {"orders": set(), "last": created, "dishes": {}})
+        r["orders"].add(oid)
+        d = r["dishes"].setdefault(did, {"name": name, "orders": set(), "quantity": qty})
+        d["orders"].add(oid)
+    ranked = sorted(per.items(), key=lambda kv: (-len(kv[1]["orders"]), -kv[1]["last"].timestamp()))[:max_restaurants]
+    out = []
+    for rid, r in ranked:
+        restaurant = catalog.get_restaurant(db, rid)
+        top = sorted(r["dishes"].items(), key=lambda kv: -len(kv[1]["orders"]))[:max_dishes]
+        out.append({"restaurant_id": rid, "restaurant_name": restaurant.name if restaurant else rid,
+                    "orders": len(r["orders"]),
+                    "dishes": [{"dish_id": did, "name": d["name"], "quantity": d["quantity"]} for did, d in top]})
+    return out  

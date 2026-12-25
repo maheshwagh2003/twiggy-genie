@@ -6,13 +6,16 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.core.exceptions import NotFoundError
 from app.domain.calculators.eta_calculator import DEFAULT_DISTANCE_KM, estimate_eta, haversine_km
-from app.domain.policies.allergen_policy import normalize_allergen
+# from app.domain.policies.allergen_policy import normalize_allergen
 from app.domain.policies.diet_policy import stricter_diet
 from app.domain.policies.evaluate import evaluate_suitability
 from app.repositories import catalog_repository as repo
 from app.schemas.commerce import (DishOut, MenuOut, RestaurantDetail, RestaurantSearchItem,
                                   RestaurantSearchResult, RestaurantSummary)
 from app.services import profile_service
+
+from app.domain.allergens import canonicalize_many
+from app.schemas.common import canonical_city
 
 settings = get_settings()
 
@@ -40,17 +43,16 @@ def dish_out(dish, diet: str, allergens) -> DishOut:
         price=dish.price, prep_minutes=dish.prep_minutes, rating=dish.rating, available=dish.available,
         suitable=not violations, blocked_reasons=[v.message for v in violations])
 
-
 def search_restaurants(db: Session, user_id, *, city: str | None = None, cuisine: str | None = None,
-                       diet: str | None = None, exclude_allergens: list[str] | None = None,
-                       max_price: Decimal | None = None, max_eta: int | None = None,
-                       min_rating: float | None = None, only_open: bool = True,
-                       limit: int = 10) -> RestaurantSearchResult:
+                       query: str | None = None, diet: str | None = None,
+                       exclude_allergens: list[str] | None = None, max_price: Decimal | None = None,
+                       max_eta: int | None = None, min_rating: float | None = None,
+                       only_open: bool = True, limit: int = 10) -> RestaurantSearchResult:
     profile = profile_service.get_profile(db, user_id)
     eff_diet = stricter_diet(profile.diet, diet)
-    allergens = sorted({normalize_allergen(a) for a in (profile.allergens or [])}
-                       | {normalize_allergen(a) for a in (exclude_allergens or [])})
-    target_city = city or profile.city
+    allergens = sorted(set(canonicalize_many([*(profile.allergens or []), *(exclude_allergens or [])])))
+    target_city = canonical_city(city) if city else profile.city
+    q = (query or "").strip().lower() or None
 
     restaurants = repo.list_restaurants(db, city=target_city, cuisine=cuisine,
                                         min_rating=min_rating, only_open=only_open)
@@ -67,6 +69,8 @@ def search_restaurants(db: Session, user_id, *, city: str | None = None, cuisine
             eligible = [d for d in eligible if d.price <= max_price]
         if not eligible:
             continue
+        if q and not (q in r.name.lower() or q in r.cuisine.lower() or any(q in d.name.lower() for d in eligible)):
+            continue
         eta = estimate_eta([min(d.prep_minutes for d in eligible)],
                            delivery_distance_km(centers, target_city, r),
                            settings.travel_speed_kmph, settings.handling_minutes)
@@ -79,9 +83,11 @@ def search_restaurants(db: Session, user_id, *, city: str | None = None, cuisine
             "estimated_eta_minutes": eta}))
     return RestaurantSearchResult(
         count=len(found), restaurants=found[:limit],
-        applied_filters={"city": target_city, "cuisine": cuisine, "diet": eff_diet, "allergens": allergens,
+        applied_filters={"city": target_city, "cuisine": cuisine, "query": query, "diet": eff_diet,
+                         "allergens": allergens,
                          "max_price": float(max_price) if max_price is not None else None,
                          "max_eta": max_eta, "min_rating": min_rating, "only_open": only_open})
+
 
 
 def get_restaurant(db: Session, restaurant_id: str) -> RestaurantDetail:

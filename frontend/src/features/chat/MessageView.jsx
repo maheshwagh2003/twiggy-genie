@@ -2,12 +2,13 @@ import { memo } from 'react'
 import { CircleAlert, Sparkles } from 'lucide-react'
 import { Dots, Rich } from '@/components/ui'
 import ToolTrace from './ToolTrace'
-import { MenuCard, OrderCard, PreviewCard, RestaurantCards, TrackCard } from './Cards'
+import { LiveTrackCard, MenuCard, OrderCard, PreviewCard, RestaurantCards, TrackCard } from './Cards'
 
 function segments(parts) {
   const out = []
   for (const p of parts) {
     if (p.type === 'text') { if (p.text.trim()) out.push({ kind: 'text', text: p.text }) }
+    else if (p.type === 'live') out.push({ kind: 'live', orderId: p.orderId })
     else {
       const last = out[out.length - 1]
       if (last?.kind === 'tools') last.parts.push(p)
@@ -54,6 +55,8 @@ export default memo(function MessageView({ message, pendingId }) {
       <div className="min-w-0 max-w-full flex-1 space-y-2">
         {segs.map((s, i) => s.kind === 'text' ? (
           <div key={i} className="w-fit max-w-full rounded-2xl rounded-tl-sm border border-line bg-surface px-4 py-2.5 text-[15px] leading-relaxed"><Rich text={s.text} /></div>
+        ) : s.kind === 'live' ? (
+          <LiveTrackCard key={i} orderId={s.orderId} />
         ) : (
           <div key={i} className="space-y-2"><ToolTrace parts={s.parts} /><ToolCards parts={s.parts} pendingId={pendingId} /></div>
         ))}

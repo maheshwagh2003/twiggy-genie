@@ -47,6 +47,7 @@ class SearchArgs(BaseModel):
     max_eta_minutes: int | None = Field(None, gt=0, description="Maximum delivery time in minutes.")
     min_rating: float | None = Field(None, ge=0, le=5)
     limit: int = Field(5, ge=1, le=10, description="How many restaurants to return (default 5).")
+    query: str | None = Field(None, description="Free text: restaurant, cuisine or DISH name, e.g. 'paneer', 'cold coffee'.")
 
 
 class MenuArgs(BaseModel):
@@ -112,7 +113,7 @@ def _diet_value(value: str | None) -> str | None:
 
 def _search(db: Session, ctx: ToolContext, a: SearchArgs) -> ToolOutcome:
     res = catalog_service.search_restaurants(
-        db, ctx.user_id, city=a.city, cuisine=a.cuisine, diet=_diet_value(a.diet),
+        db, ctx.user_id, city=a.city, cuisine=a.cuisine,query=a.query, diet=_diet_value(a.diet),
         exclude_allergens=a.exclude_allergens,
         max_price=Decimal(str(a.max_price)) if a.max_price is not None else None,
         max_eta=a.max_eta_minutes, min_rating=a.min_rating, limit=a.limit)

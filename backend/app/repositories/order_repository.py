@@ -34,3 +34,12 @@ def get_items(db: Session, order_id: uuid.UUID) -> list[OrderItem]:
 def get_history(db: Session, order_id: uuid.UUID) -> list[OrderStatusHistory]:
     return list(db.scalars(select(OrderStatusHistory).where(OrderStatusHistory.order_id == order_id)
                            .order_by(OrderStatusHistory.occurred_at)))
+    
+def recent_lines(db: Session, user_id: uuid.UUID, limit: int = 300):
+    """(order_id, restaurant_id, created_at, dish_id, dish_name, quantity) for non-cancelled orders, newest first."""
+    stmt = (select(Order.id, Order.restaurant_id, Order.created_at, OrderItem.dish_id,
+                   OrderItem.dish_name_snapshot, OrderItem.quantity)
+            .join(OrderItem, OrderItem.order_id == Order.id)
+            .where(Order.user_id == user_id, Order.status != "CANCELLED")
+            .order_by(Order.created_at.desc()).limit(limit))
+    return db.execute(stmt).all()

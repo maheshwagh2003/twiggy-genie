@@ -25,9 +25,10 @@ def list_restaurants(
     limit: int = Query(10, ge=1, le=50),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    query: str | None = Query(None, max_length=64),
 ):
     return catalog_service.search_restaurants(
-        db, user.id, city=city, cuisine=cuisine, diet=diet.value if diet else None, max_price=max_price,
+        db, user.id, city=city, cuisine=cuisine,query=query, diet=diet.value if diet else None, max_price=max_price,
         max_eta=max_eta, min_rating=min_rating, only_open=only_open, limit=limit)
 
 
